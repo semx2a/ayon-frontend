@@ -36,32 +36,24 @@ const DeleteButton = styled(Button)`
 `
 
 type Props = ArrayFieldTemplateItemType & {
-  children: {
-    _owner: $Any
-  }
-  onChange: Function
+  /** The schema of the list this item is in */
+  listSchema: $Any
+  /** Marks the list changed */
+  onChange?: () => void
 }
 
 const ArrayItemTemplate = (props: Props) => {
-  const parentSchema = props?.children?._owner?.memoizedProps?.schema || {}
-  const itemName = props?.children?.props?.formData?.name
-  let undeletable = false
-
-  if (itemName && (parentSchema.requiredItems || []).includes(itemName)) {
-    undeletable = true
-    // TODO: Store this information elsewhere. since switching to RTK query
-    // schema props are immutable! use form context maybe?
-
-    //if (children.props.formData.name === itemName)
-    //  children.props.schema.properties.name.fixedValue = itemName
-  }
+  const listSchema = props.listSchema || {}
+  // a list can name items it must keep (requiredItems)
+  const itemName = (props.children as $Any)?.props?.formData?.name
+  const undeletable = !!itemName && (listSchema.requiredItems || []).includes(itemName)
 
   const onRemoveItem = () => {
-    props.onChange()
+    props.onChange?.()
     props.onDropIndexClick(props.index)()
   }
 
-  const rmButton = props.hasRemove && !parentSchema.disabled && (
+  const rmButton = props.hasRemove && !listSchema.disabled && (
     <ArrayItemControls>
       <DeleteButton
         onClick={onRemoveItem}

@@ -30,11 +30,10 @@ const DndContextWrapper = styled.div`
 `
 
 const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
-  const onArrayChanged = (item: $Any) => () => {
-    const parentId = item.children.props.idSchema.$id.split('_').slice(0, -1).join('_')
-    const formContext = item.children._owner.memoizedProps.formContext
-    const path = formContext.overrides[parentId].path
-    formContext.onSetChangedKeys([{ path, isChanged: true }])
+  // adding, removing or moving an item changes the list as a whole
+  const markListChanged = () => {
+    const path = props.formContext.overrides[props.idSchema.$id]?.path
+    props.formContext.onSetChangedKeys([{ path, isChanged: true }])
   }
 
   const canAddItems = props.canAdd && !props.schema?.disabled
@@ -51,11 +50,7 @@ const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
   const [itemToFocus, setItemToFocus] = useState<number | null>(null)
 
   const onAddItem = () => {
-    const id = props.idSchema.$id
-    const formContext = props.formContext
-    const path = formContext.overrides[id]?.path
-
-    formContext.onSetChangedKeys([{ path, isChanged: true }])
+    markListChanged()
     setItemToFocus(props.items.length)
     props.onAddClick()
   }
@@ -82,7 +77,7 @@ const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
     if (!item) {
       return
     }
-    onArrayChanged(item)()
+    markListChanged()
     item.onReorderClick(item.index, parseInt(event.over!.id.toString()))()
   }
 
@@ -118,8 +113,9 @@ const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
               className={clsx({ 'header-row': compactRows && idx === 0 })}
             >
               <FormArrayFieldWrapper
-                onChange={onArrayChanged(item)}
+                onChange={markListChanged}
                 item={item}
+                listSchema={props.schema}
                 arrayId={props.idSchema.$id}
                 focusOnMount={idx === itemToFocus}
                 onFocused={() => setItemToFocus(null)}
@@ -144,7 +140,7 @@ const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
             //class needed to inherit styling defined in settings editor sass file
             <DragOverlay className={clsx('rjsf', { 'compact-rows': compactRows })}>
               <DraggableItem id={draggedItem!.id} isOverlay>
-                <FormArrayFieldWrapper item={draggedItem} />
+                <FormArrayFieldWrapper item={draggedItem} listSchema={props.schema} />
               </DraggableItem>
             </DragOverlay>,
             document.body,
@@ -156,12 +152,14 @@ const ArrayFieldTemplate = (props: ArrayFieldTemplateProps) => {
 
 const FormArrayFieldWrapper = ({
   item,
+  listSchema,
   onChange,
   arrayId,
   focusOnMount,
   onFocused,
 }: {
   item: $Any
+  listSchema: $Any
   onChange?: () => void
   arrayId?: string
   focusOnMount?: boolean
@@ -178,7 +176,7 @@ const FormArrayFieldWrapper = ({
 
   return (
     <FormArrayField ref={ref} data-array-item={arrayId}>
-      <ArrayItemTemplate onChange={onChange} {...dynProps} />
+      <ArrayItemTemplate onChange={onChange} listSchema={listSchema} {...dynProps} />
     </FormArrayField>
   )
 }
