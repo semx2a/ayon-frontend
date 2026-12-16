@@ -14,6 +14,7 @@ Some parts of the codebase have their own `AGENTS.md` next to the code. It expla
 | Table export: what pages hand to the Power Pack export dialog | [shared/src/containers/TableExport/AGENTS.md](shared/src/containers/TableExport/AGENTS.md) |
 | Entity picker: hierarchy columns, selection rules, project search, reviewables | [shared/src/containers/EntityPickerDialog/AGENTS.md](shared/src/containers/EntityPickerDialog/AGENTS.md) |
 | Page load benchmarks | [tests/performance/AGENTS.md](tests/performance/AGENTS.md) |
+| Settings editor: how widgets are spawned, how values save, templates, host contracts | [src/containers/SettingsEditor/AGENTS.md](src/containers/SettingsEditor/AGENTS.md) |
 | Playwright tests: unit and e2e, fixtures, page objects | [tests/AGENTS.md](tests/AGENTS.md) |
 | Lists page: list values vs entity values, powerpack module contract | [src/pages/ProjectListsPage/listValues/AGENTS.md](src/pages/ProjectListsPage/listValues/AGENTS.md) |
 
