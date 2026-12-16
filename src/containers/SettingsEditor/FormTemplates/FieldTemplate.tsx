@@ -10,7 +10,7 @@ import { matchesSearch } from './searchMatcher'
 import { isInScope, isInsidePath } from './settingsSchema'
 import SearchHidden from './SearchHidden'
 import { buildSettingMenu } from './settingMenu'
-import AccessWidget from '../Widgets/AccessWidget'
+import { getFieldWidget } from '../Widgets/widgetRegistry'
 import clsx from 'clsx'
 
 const arrayContainsArray = (arr1: $Any, arr2: $Any) => {
@@ -33,7 +33,9 @@ function FieldTemplate(props: FieldTemplateProps) {
 
   // Object fields
 
-  if (props.schema.type === 'object' && props.schema?.widget !== 'access') {
+  // a widget for the whole value draws a group as one field
+  const FieldWidget = getFieldWidget(props.schema)
+  if (props.schema.type === 'object' && !FieldWidget) {
     return (
       <>
         {divider}
@@ -125,12 +127,7 @@ function FieldTemplate(props: FieldTemplateProps) {
   // let className = `form-inline-field ${
   //   props.errors.props.errors && props.schema.widget !== 'color' ? 'error' : ''
   // }`
-  let mainWidget = null
-  if (props.schema.widget === 'access') {
-    mainWidget = <AccessWidget {...props} />
-  } else {
-    mainWidget = props.children
-  }
+  const mainWidget = FieldWidget ? <FieldWidget {...props} /> : props.children
 
   const kebabLabel = kebabCase(props.label || '')
 

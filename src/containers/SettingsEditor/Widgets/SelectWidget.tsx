@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import { Dropdown } from '@ynput/ayon-react-components'
 
 import { equiv } from '../helpers'
 import { useSettingValue } from './useSettingValue'
@@ -7,6 +7,8 @@ import { $Any } from '@types'
 import type { EnumItem } from '@shared/api/generated/attributes'
 import styled from 'styled-components'
 import OrderedListWidget from './OrderedListWidget'
+import { SwitchboxWidget } from './SwitchboxWidget'
+import { getSelectView, isOrderedSelect } from './widgetKinds'
 import { isEqual } from 'lodash'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
@@ -29,131 +31,8 @@ const StyledDropdown = styled(Dropdown)`
 
 type SelectOption = EnumDropdownOption
 
-const SwitchboxContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 800px;
-`
-
-const SwitchboxGrid = styled.div`
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 12px 16px;
-`
-
-const SwitchboxButtonGroup = styled.div`
-  display: flex;
-  gap: 8px;
-`
-
-const SwitchboxButton = styled.button`
-  padding: 6px 12px;
-  font-size: 12px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--border-radius-s);
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-  cursor: pointer;
-  transition: all 0.2s;
-
-  &:hover:not(:disabled) {
-    background: var(--md-sys-color-surface-container-highest);
-    border-color: var(--md-sys-color-outline);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-`
-
-const SwitchboxMessage = styled.div`
-  font-size: 12px;
-  color: var(--md-sys-color-outline);
-`
-
-const Switchbox = ({ options, value, onSelectionChange, message }: $Any) => {
-  const isSelected = (val: $Any) => {
-    if (Array.isArray(value)) {
-      return value.includes(val)
-    }
-    return value === val
-  }
-
-  const toggleSelection = (val: $Any) => {
-    if (Array.isArray(value)) {
-      if (value.includes(val)) {
-        onSelectionChange(value.filter((v: $Any) => v !== val))
-      } else {
-        onSelectionChange([...value, val])
-      }
-    } else {
-      onSelectionChange(val)
-    }
-  }
-
-  const selectAll = () => {
-    if (Array.isArray(value)) {
-      onSelectionChange(options.map((opt: any) => opt.value))
-    }
-  }
-
-  const deselectAll = () => {
-    if (Array.isArray(value)) {
-      onSelectionChange([])
-    }
-  }
-
-  const allSelected = Array.isArray(value) && value.length === options.length
-  const noneSelected = Array.isArray(value) && value.length === 0
-
-  return (
-    <SwitchboxContainer>
-      {message && <SwitchboxMessage>{message}</SwitchboxMessage>}
-      {options.length > 0 && (
-        <SwitchboxButtonGroup>
-          <SwitchboxButton onClick={selectAll} disabled={allSelected} title="Select all options">
-            Select All
-          </SwitchboxButton>
-          <SwitchboxButton
-            onClick={deselectAll}
-            disabled={noneSelected}
-            title="Deselect all options"
-          >
-            Deselect All
-          </SwitchboxButton>
-        </SwitchboxButtonGroup>
-      )}
-      <SwitchboxGrid>
-        {options.map((opt: any) => (
-          <div
-            key={opt.value}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <InputSwitch
-              checked={isSelected(opt.value)}
-              onChange={() => toggleSelection(opt.value)}
-            />
-            <label style={{ whiteSpace: 'nowrap' }}>{opt.label}</label>
-          </div>
-        ))}
-      </SwitchboxGrid>
-    </SwitchboxContainer>
-  )
-}
-
 const SelectWidget = (props: $Any) => {
-  const widget = props.schema?.widget
-  // TODO: remove ID check once backend addon adds widget="sortable_multiselect" to schema
-  const isSortableMultiselect =
-    widget === 'sortable_multiselect' ||
-    (props.multiple && /applications_profiles_\d+_applications$/.test(props.id))
+  const view = getSelectView(props.schema, props.id, props.multiple)
 
   const enumResolverName = props.schema && props.schema['x-enum-resolver']
   const enumResolverSettings = props.schema && props.schema['x-enum-resolver-settings']
@@ -191,7 +70,8 @@ const SelectWidget = (props: $Any) => {
     changedStyle,
   } = useSettingValue(props, {
     // a plain multiselect is a set: picking the same options in another order is no change
-    isSame: props.multiple && !isSortableMultiselect ? equiv : isEqual,
+    isSame:
+      props.multiple && !isOrderedSelect(props.schema, props.id, props.multiple) ? equiv : isEqual,
   })
   // a setting without a value shows its default
   const value: string[] | string =
@@ -260,7 +140,7 @@ const SelectWidget = (props: $Any) => {
     : props.schema?.placeholder
   const disabled = props.schema?.disabled || isEnumOptionsLoading
 
-  if (isSortableMultiselect && props.multiple) {
+  if (view === 'ordered') {
     return (
       <OrderedListWidget
         value={(value as string[]) || []}
@@ -273,9 +153,9 @@ const SelectWidget = (props: $Any) => {
     )
   }
 
-  if (widget === 'switchbox' && props.multiple) {
+  if (view === 'switchbox') {
     return (
-      <Switchbox
+      <SwitchboxWidget
         options={options}
         value={value}
         onSelectionChange={commit}
