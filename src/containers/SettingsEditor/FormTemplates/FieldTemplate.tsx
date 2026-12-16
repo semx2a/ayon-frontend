@@ -3,14 +3,13 @@ import SettingsPanel from '../SettingsPanel'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 
 import { isEqual, kebabCase } from 'lodash'
-import { copyToClipboard } from '@shared/util'
 import { $Any } from '@types'
 import { FieldTemplateProps } from '@rjsf/utils'
 import { CSS } from 'styled-components/dist/types'
 import { matchesSearch } from './searchMatcher'
 import { isInScope, isInsidePath } from './settingsSchema'
 import SearchHidden from './SearchHidden'
-import { toast } from 'react-toastify'
+import { buildSettingMenu } from './settingMenu'
 import AccessWidget from '../Widgets/AccessWidget'
 import clsx from 'clsx'
 
@@ -54,51 +53,18 @@ function FieldTemplate(props: FieldTemplateProps) {
 
   // Context menu, built when it opens
 
-  const getContextMenuModel = () => {
-    const rmPath = override?.inGroup || path
-    const model = []
-
-    if (props.formContext.onPinOverride)
-      model.push({
-        label: `Add current ${rmPath[rmPath.length - 1]} value as ${
-          props.formContext.level
-        } override`,
-        command: () => props.formContext.onPinOverride(rmPath),
-        disabled: overrideLevel === props.formContext.level,
-      })
-
-    if (props.formContext.onRemoveOverride)
-      model.push({
-        label: `Remove ${props.formContext.level} override from ${rmPath[rmPath.length - 1]}`,
-        command: () => props.formContext.onRemoveOverride(rmPath),
-        disabled: overrideLevel !== props.formContext.level,
-      })
-
-    model.push({
-      label: 'Copy',
-      command: () => {
-        if (!props.formData || (Array.isArray(props.formData) && props.formData.length === 0)) {
-          toast.warn('No data to copy')
-          return
-        }
-        copyToClipboard(JSON.stringify(props.formData, null, 2))
-      },
-    })
-
-    model.push({
-      label: 'Paste',
-      disabled: !props.formContext.onPasteValue,
-      command: () => props.formContext.onPasteValue(path),
-    })
-
-    return model
-  }
-
   const onContextMenu = (e: $Any) => {
     e.preventDefault()
     // what addons add for this setting (addonSettings.history slot)
     const addonItems = props.formContext.getSettingMenuItems?.(path) ?? []
-    contextMenu(e, [...addonItems, ...getContextMenuModel()])
+    const menu = buildSettingMenu({
+      formContext: props.formContext,
+      path,
+      override,
+      overrideLevel,
+      formData: props.formData,
+    })
+    contextMenu(e, [...addonItems, ...menu])
     if (props.formContext.onSetBreadcrumbs && path) props.formContext.onSetBreadcrumbs(path)
   }
 

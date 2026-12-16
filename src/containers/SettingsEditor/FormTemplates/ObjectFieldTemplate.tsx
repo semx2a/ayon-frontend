@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { toast } from 'react-toastify'
 import { useMemo } from 'react'
 import { upperFirst } from 'lodash'
 import ReactMarkdown from 'react-markdown'
@@ -7,12 +6,12 @@ import SettingsPanel from '../SettingsPanel'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 
 import { Badge, BadgeWrapper } from '@shared/components'
-import { copyToClipboard } from '@shared/util'
 import { $Any } from '@types'
 import { ObjectFieldTemplateProps } from '@rjsf/utils'
 import { matchesSearch } from './searchMatcher'
 import { getHiddenPropertyNames, isInsidePath } from './settingsSchema'
 import SearchHidden from './SearchHidden'
+import { buildSettingMenu } from './settingMenu'
 
 function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
   const [contextMenu] = useCreateContextMenu([])
@@ -127,59 +126,6 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
 
   if (['compact', 'root', 'expanded'].includes(props.schema.layout)) return fields
 
-  // built when the menu opens
-  const getContextMenuModel = () => {
-    const model = []
-
-    if (props.idSchema.$id === 'root') {
-      model.push({
-        label: `Remove all ${props.formContext.level} overrides`,
-        disabled: !props.formContext.onRemoveAllOverrides,
-        command: () => {
-          props.formContext.onRemoveAllOverrides()
-        },
-      })
-    } else {
-      const rmPath = override?.inGroup || path || ['root']
-      if (props.formContext.onPinOverride)
-        model.push({
-          label: `Add current ${rmPath[rmPath.length - 1]} value as ${
-            props.formContext.level
-          } override`,
-          command: () => props.formContext.onPinOverride(rmPath),
-          disabled: overrideLevel === props.formContext.level,
-        })
-      if (props.formContext.onRemoveOverride)
-        model.push({
-          label: `Remove ${props.formContext.level} override from ${rmPath[rmPath.length - 1]}`,
-          command: () => props.formContext.onRemoveOverride(rmPath),
-          disabled: overrideLevel !== props.formContext.level,
-        })
-    }
-
-    model.push(
-      {
-        label: 'Copy',
-        command: () => {
-          if (!props.formData || (Array.isArray(props.formData) && props.formData.length === 0)) {
-            console.log('No data to copy', props)
-            toast.warn('No data to copy')
-            return
-          }
-          copyToClipboard(JSON.stringify(props.formData, null, 2))
-        },
-      },
-      {
-        label: 'Paste',
-        disabled: !props.formContext.onPasteValue,
-        command: () => {
-          props.formContext.onPasteValue(path || [])
-        },
-      },
-    )
-    return model
-  }
-
   // Title + handle root object
 
   let stringTitle = props.title
@@ -238,10 +184,18 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
 
   const onContextMenu = (e: $Any) => {
     if (props.formContext.onSetBreadcrumbs) props.formContext.onSetBreadcrumbs(path || [])
-    const model = getContextMenuModel()
-    if (!model.length) return
     e.preventDefault()
-    contextMenu(e, model)
+    contextMenu(
+      e,
+      buildSettingMenu({
+        formContext: props.formContext,
+        isRoot: objId === 'root',
+        path,
+        override,
+        overrideLevel,
+        formData: props.formData,
+      }),
+    )
   }
 
   return (
