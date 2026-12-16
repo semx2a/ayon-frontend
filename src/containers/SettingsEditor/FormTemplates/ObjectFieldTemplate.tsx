@@ -75,7 +75,7 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
 
     if (props.schema.layout === 'expanded') {
       let nameField = null
-      let otherFields = []
+      const otherFields = []
 
       for (const element of props.properties) {
         if (element?.name === 'name') nameField = element.content
@@ -127,8 +127,9 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
 
   if (['compact', 'root', 'expanded'].includes(props.schema.layout)) return fields
 
-  const contextMenuModel = useMemo(() => {
-    let model = []
+  // built when the menu opens
+  const getContextMenuModel = () => {
+    const model = []
 
     if (props.idSchema.$id === 'root') {
       model.push({
@@ -177,13 +178,13 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
       },
     )
     return model
-  }, [override, overrideLevel, path, props.formData])
+  }
 
   // Title + handle root object
 
   let stringTitle = props.title
   let rootTitle
-  let titleComponent
+
   // In case of "pseudo-dicts" (array of objects with a "name" attribute)
   // use the "name" attributeas the title
 
@@ -231,15 +232,16 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
     )
   } // Root object - show badges and title
 
-  titleComponent = props.idSchema.$id === 'root' ? rootTitle : stringTitle
+  const titleComponent = props.idSchema.$id === 'root' ? rootTitle : stringTitle
 
   // Execute context menu
 
   const onContextMenu = (e: $Any) => {
     if (props.formContext.onSetBreadcrumbs) props.formContext.onSetBreadcrumbs(path || [])
-    if (!contextMenuModel?.length) return
+    const model = getContextMenuModel()
+    if (!model.length) return
     e.preventDefault()
-    contextMenu(e, contextMenuModel)
+    contextMenu(e, model)
   }
 
   return (

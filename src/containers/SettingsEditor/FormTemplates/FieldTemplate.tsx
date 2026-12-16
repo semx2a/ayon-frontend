@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { Divider } from '@ynput/ayon-react-components'
 import SettingsPanel from '../SettingsPanel'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
@@ -26,18 +25,12 @@ function FieldTemplate(props: FieldTemplateProps) {
   if (props.schema.scope !== undefined && !isInScope(props.schema.scope, props.formContext)) {
     return null
   }
-  const filterKeys = props.formContext.filterKeys
+
+  // without a title the divider is a plain line; any child, even a space, makes it a titled one
   const section = props.schema.section
-
-  const divider = useMemo(() => {
-    if (props.schema.section && matchesSearch(props.formContext, props.id)) {
-      // without a title the divider is a plain line; any child, even a space, makes it a titled one
-      const title = props.schema.section !== '---' ? props.schema.section : undefined
-      return <Divider>{title}</Divider>
-    }
-
-    return <></>
-  }, [section, filterKeys])
+  const divider = section && matchesSearch(props.formContext, props.id) && (
+    <Divider>{section !== '---' ? section : undefined}</Divider>
+  )
 
   // Object fields
 
@@ -55,21 +48,15 @@ function FieldTemplate(props: FieldTemplateProps) {
   const override = props.formContext.overrides ? props.formContext.overrides[props.id] : null
   const path = override?.path || []
 
-  const fieldChanged = useMemo(() => {
-    return arrayContainsArray(props.formContext.changedKeys, path)
-  }, [props.formContext.changedKeys, path])
-
+  const fieldChanged = arrayContainsArray(props.formContext.changedKeys, path)
   const overrideLevel = fieldChanged ? 'edit' : override?.level || 'default'
-  let labelStyle: CSS.Properties = {}
-  if (override) {
-    if (override?.inGroup) labelStyle.fontStyle = 'italic'
-  }
+  const labelStyle: CSS.Properties = override?.inGroup ? { fontStyle: 'italic' } : {}
 
-  // Context menu
+  // Context menu, built when it opens
 
-  const contextMenuModel = useMemo(() => {
+  const getContextMenuModel = () => {
     const rmPath = override?.inGroup || path
-    let model = []
+    const model = []
 
     if (props.formContext.onPinOverride)
       model.push({
@@ -105,13 +92,13 @@ function FieldTemplate(props: FieldTemplateProps) {
     })
 
     return model
-  }, [override, props.formData, path])
+  }
 
   const onContextMenu = (e: $Any) => {
     e.preventDefault()
     // what addons add for this setting (addonSettings.history slot)
     const addonItems = props.formContext.getSettingMenuItems?.(path) ?? []
-    contextMenu(e, [...addonItems, ...contextMenuModel])
+    contextMenu(e, [...addonItems, ...getContextMenuModel()])
     if (props.formContext.onSetBreadcrumbs && path) props.formContext.onSetBreadcrumbs(path)
   }
 
@@ -123,7 +110,7 @@ function FieldTemplate(props: FieldTemplateProps) {
     props.schema.items.type !== 'string' &&
     props.schema.layout !== 'compact'
   ) {
-    let classes = []
+    const classes = []
 
     for (const changedPath of props.formContext.changedKeys) {
       if (isInsidePath(changedPath, path)) {
