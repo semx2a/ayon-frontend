@@ -10,17 +10,9 @@ import { Badge, BadgeWrapper } from '@shared/components'
 import { copyToClipboard } from '@shared/util'
 import { $Any } from '@types'
 import { ObjectFieldTemplateProps } from '@rjsf/utils'
-import { matchesFilterKeys } from './searchMatcher'
-
-const arrayStartsWith = (arr1: $Any, arr2: $Any) => {
-  // return true, if first array starts with second array
-  if ((arr2 || []).length > (arr1 || []).length) return false
-  if ((arr2 || []).length === 0) return true
-  for (let i = 0; i < arr2.length; i++) {
-    if (arr1[i] !== arr2[i]) return false
-  }
-  return true
-}
+import { matchesSearch } from './searchMatcher'
+import { getHiddenPropertyNames, isInsidePath } from './settingsSchema'
+import SearchHidden from './SearchHidden'
 
 function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
   const [contextMenu] = useCreateContextMenu([])
@@ -36,14 +28,14 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
   const overrideLevel = useMemo(() => {
     // check whether a child object is changed locally
     for (const changedPath of props.formContext.changedKeys) {
-      if (arrayStartsWith(changedPath, path)) {
+      if (isInsidePath(changedPath, path)) {
         return 'edit'
       }
     }
 
     for (const changedId in props.formContext.overrides) {
       const changedPath = props.formContext.overrides[changedId].path
-      if (arrayStartsWith(changedPath, path)) {
+      if (isInsidePath(changedPath, path)) {
         return props.formContext.overrides[changedId].level
       }
     }
@@ -79,35 +71,7 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
   }, [props.properties])
 
   const fields = useMemo(() => {
-    let hiddenFields: $Any[] = []
-    for (const propName in props?.schema?.properties || {}) {
-      //@ts-ignore
-      const ppts = props?.schema?.properties[propName]
-      //@ts-ignore
-      const validScopes = [...(ppts?.scope || ['studio', 'project'])]
-      if (
-        validScopes.includes('studio') &&
-        props.formContext.includeStudioScope &&
-        !validScopes.includes('site')
-      ) {
-        validScopes.push('project')
-      }
-
-      if (!validScopes.includes(props.formContext.level)) {
-        // console.log(`Hiding field ${propName} due to scope`, validScopes, props.formContext.level, props.formContext)
-        hiddenFields.push(propName)
-      }
-
-      //@ts-ignore
-      if (ppts.conditionalEnum) {
-        const value = props.formData?.[propName]
-        // multiselect enums keep their options in items.enum and store an array
-        const isMultiselect = Array.isArray(value) || !!ppts?.items?.enum
-        const options: $Any[] = (isMultiselect ? ppts?.items?.enum : ppts?.enum) || []
-        const selected: $Any[] = isMultiselect ? value || [] : [value]
-        hiddenFields = [...hiddenFields, ...options.filter((e: $Any) => !selected.includes(e))]
-      }
-    }
+    const hiddenFields = getHiddenPropertyNames(props.schema, props.formData, props.formContext)
 
     if (props.schema.layout === 'expanded') {
       let nameField = null
@@ -132,22 +96,8 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
       )
     } // ugly layout
 
-    const matches = matchesFilterKeys(
-      props.formContext.searchText,
-      props.formContext.filterKeys,
-      props.formContext.addonName,
-      props.idSchema.$id,
-    )
-
     return (
-      <div
-        data-hidden={matches ? 'false' : 'true'}
-        style={{
-          visibility: matches ? 'visible' : 'hidden',
-          position: matches ? 'relative' : 'absolute',
-          height: matches ? 'auto' : 0,
-        }}
-      >
+      <SearchHidden matches={matchesSearch(props.formContext, props.idSchema.$id)}>
         {longDescription}
         <div className={className} data-test="test-aa" data-fieldid={props.id}>
           {props.properties
@@ -169,7 +119,7 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
               )
             })}
         </div>
-      </div>
+      </SearchHidden>
     )
   }, [props.properties, className])
 
@@ -292,22 +242,10 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
     contextMenu(e, contextMenuModel)
   }
 
-  const matches = matchesFilterKeys(
-    props.formContext.searchText,
-    props.formContext.filterKeys,
-    props.formContext.addonName,
-    props.idSchema.$id,
-  )
-
   return (
-    <div
-      data-schema-id={props.idSchema.$id}
-      data-hidden={matches ? 'false' : 'true'}
-      style={{
-        visibility: matches ? 'visible' : 'hidden',
-        position: matches ? 'relative' : 'absolute',
-        height: matches ? 'auto' : 0,
-      }}
+    <SearchHidden
+      matches={matchesSearch(props.formContext, props.idSchema.$id)}
+      schemaId={props.idSchema.$id}
     >
       <SettingsPanel
         objId={objId}
@@ -324,7 +262,7 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
       >
         {fields}
       </SettingsPanel>
-    </div>
+    </SearchHidden>
   )
 }
 

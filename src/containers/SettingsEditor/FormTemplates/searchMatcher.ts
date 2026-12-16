@@ -1,3 +1,5 @@
+import { $Any } from '@types'
+
 const arrayMatchingRegex = new RegExp(/([\w_+]+?)_[\d+]_[\d]*\w+$/)
 
 const matchesFilterKeys = (
@@ -24,7 +26,7 @@ const matchesFilterKeys = (
 
   for (const key of filterKeys[addonName]) {
     let sanitizedKey = key
-    const matches = getArrayMatch(key);
+    const matches = getArrayMatch(key)
     if (matches) {
       sanitizedKey = matches[1]
     }
@@ -40,4 +42,8 @@ const getArrayMatch = (key: string) => {
   return key.match(arrayMatchingRegex)
 }
 
-export { matchesFilterKeys }
+/** Whether a field or group matches its editor's search. Every one does while there is none */
+const matchesSearch = (formContext: $Any, id: string) =>
+  matchesFilterKeys(formContext?.searchText, formContext?.filterKeys, formContext?.addonName, id)
+
+export { matchesFilterKeys, matchesSearch }

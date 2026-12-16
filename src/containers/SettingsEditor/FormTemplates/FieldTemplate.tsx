@@ -8,20 +8,12 @@ import { copyToClipboard } from '@shared/util'
 import { $Any } from '@types'
 import { FieldTemplateProps } from '@rjsf/utils'
 import { CSS } from 'styled-components/dist/types'
-import { matchesFilterKeys } from './searchMatcher'
+import { matchesSearch } from './searchMatcher'
+import { isInScope, isInsidePath } from './settingsSchema'
+import SearchHidden from './SearchHidden'
 import { toast } from 'react-toastify'
 import AccessWidget from '../Widgets/AccessWidget'
 import clsx from 'clsx'
-
-const arrayStartsWith = (arr1: $Any, arr2: $Any) => {
-  // return true, if first array starts with second array
-  if ((arr2 || []).length > (arr1 || []).length) return false
-  if ((arr2 || []).length === 0) return true
-  for (let i = 0; i < arr2.length; i++) {
-    if (arr1[i] !== arr2[i]) return false
-  }
-  return true
-}
 
 const arrayContainsArray = (arr1: $Any, arr2: $Any) => {
   return arr1.some((el: $Any) => isEqual(el, arr2))
@@ -30,30 +22,15 @@ const arrayContainsArray = (arr1: $Any, arr2: $Any) => {
 function FieldTemplate(props: FieldTemplateProps) {
   const [contextMenu] = useCreateContextMenu([])
 
-  // Do not render the field if it belongs to a different scope (studio/project/local) or if it is hidden
-  const validScopes = [...(props.schema.scope || ['studio', 'project'])]
-  if (
-    validScopes.includes('studio') &&
-    props.formContext.includeStudioScope &&
-    !validScopes.includes('site')
-  ) {
-    validScopes.push('project')
-  }
-
-  if (props.schema.scope !== undefined && !validScopes.includes(props.formContext.level)) {
+  // a field without a scope of its own (a list item) shows wherever its list does
+  if (props.schema.scope !== undefined && !isInScope(props.schema.scope, props.formContext)) {
     return null
   }
   const filterKeys = props.formContext.filterKeys
   const section = props.schema.section
 
   const divider = useMemo(() => {
-    const matches = matchesFilterKeys(
-      props.formContext.searchText,
-      props.formContext.filterKeys,
-      props.formContext.addonName,
-      props.id,
-    )
-    if (props.schema.section && matches) {
+    if (props.schema.section && matchesSearch(props.formContext, props.id)) {
       // without a title the divider is a plain line; any child, even a space, makes it a titled one
       const title = props.schema.section !== '---' ? props.schema.section : undefined
       return <Divider>{title}</Divider>
@@ -149,7 +126,7 @@ function FieldTemplate(props: FieldTemplateProps) {
     let classes = []
 
     for (const changedPath of props.formContext.changedKeys) {
-      if (arrayStartsWith(changedPath, path)) {
+      if (isInsidePath(changedPath, path)) {
         classes.push('obj-override-edit')
         classes.push('group-changed')
         break
@@ -158,23 +135,8 @@ function FieldTemplate(props: FieldTemplateProps) {
 
     if (!classes.includes('obj-override-edit')) classes.push(`obj-override-${overrideLevel}`)
 
-    const matches = matchesFilterKeys(
-      props.formContext.searchText,
-      props.formContext.filterKeys,
-      props.formContext.addonName,
-      props.id,
-    )
-
     return (
-      <div
-        data-schema-id={props.id}
-        data-hidden={matches ? 'false' : 'true'}
-        style={{
-          visibility: matches ? 'visible' : 'hidden',
-          position: matches ? 'relative' : 'absolute',
-          height: matches ? 'auto' : 0,
-        }}
-      >
+      <SearchHidden matches={matchesSearch(props.formContext, props.id)} schemaId={props.id}>
         <SettingsPanel
           objId={props.id}
           title={props.schema.title}
@@ -190,7 +152,7 @@ function FieldTemplate(props: FieldTemplateProps) {
         >
           {props.children}
         </SettingsPanel>
-      </div>
+      </SearchHidden>
     )
   }
 
@@ -210,13 +172,6 @@ function FieldTemplate(props: FieldTemplateProps) {
   // let className = `form-inline-field ${
   //   props.errors.props.errors && props.schema.widget !== 'color' ? 'error' : ''
   // }`
-  const matches = matchesFilterKeys(
-    props.formContext.searchText,
-    props.formContext.filterKeys,
-    props.formContext.addonName,
-    props.id,
-  )
-
   let mainWidget = null
   if (props.schema.widget === 'access') {
     mainWidget = <AccessWidget {...props} />
@@ -227,14 +182,9 @@ function FieldTemplate(props: FieldTemplateProps) {
   const kebabLabel = kebabCase(props.label || '')
 
   return (
-    <div
-      data-schema-id={props.id}
-      data-hidden={matches ? 'false' : 'true'}
-      style={{
-        visibility: matches ? 'visible' : 'hidden',
-        position: matches ? 'relative' : 'absolute',
-        height: matches ? 'auto' : 0,
-      }}
+    <SearchHidden
+      matches={matchesSearch(props.formContext, props.id)}
+      schemaId={props.id}
       className={clsx(classNameWrapper, `${kebabLabel}-wrapper`)}
     >
       {divider}
@@ -264,7 +214,7 @@ function FieldTemplate(props: FieldTemplateProps) {
 
         <div className={`form-inline-field-widget ${widgetClass}`}>{mainWidget}</div>
       </div>
-    </div>
+    </SearchHidden>
   )
 }
 
