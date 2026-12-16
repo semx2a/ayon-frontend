@@ -1,7 +1,6 @@
 import React from 'react'
 import { CodeEditor } from '@shared/components/CodeEditor'
-import { useEffect, useState } from 'react'
-import { equiv, getDefaultValue, parseContext, updateChangedKeys } from '../helpers'
+import { getDefaultValue } from '../helpers'
 import { $Any } from '@types'
 import {
   Button,
@@ -14,6 +13,7 @@ import { IconWidget } from './IconWidget'
 
 import { CodeEditorWrapper } from '../SettingsEditor.styled'
 import { checkNumber, getNumberLimits, getNumberStep } from './TextWidgetHelpers'
+import { useSettingValue } from './useSettingValue'
 
 type PermissionWidgetProps = {
   value: number
@@ -51,39 +51,21 @@ const PermissionWidget: React.FC<PermissionWidgetProps> = ({ value, setValue }) 
 }
 
 export const TextWidget = (props: $Any) => {
-  const { originalValue, path } = parseContext(props)
-  const [value, setValue] = useState(null)
-  const [valueInitialized, setValueInitialized] = useState(false)
+  const {
+    value,
+    setValue: onChange,
+    commit,
+    onFocus,
+    originalValue,
+    changedStyle,
+  } = useSettingValue(props)
 
-  useEffect(() => {
-    setValueInitialized(true)
-    // Sync the local state with the formData. An unset value clears it too, or a row
-    // reused for another item keeps showing the previous item's value
-    if (equiv(value, props.value)) {
-      return
-    }
-    //console.log("Syncing local state for", props.id, JSON.stringify(props.value))
-    setValue(props.value)
-  }, [props.value])
-
+  // blank or partly typed numbers become numbers within the schema's limits
   const onChangeCommit = (type?: $Any) => {
-    let commitValue = value
-    // if number is blank set to 0
-    if (['integer', 'number'].includes(type))
-      commitValue = checkNumber(originalValue, commitValue, type, getNumberLimits(props.schema))
-
-    // show the clamped value: when it equals the stored one nothing re-syncs the input
-    if (commitValue !== value) setValue(commitValue)
-    if (commitValue === props.value) return
-    const isChanged = commitValue !== originalValue
-    props.onChange(commitValue)
-    setTimeout(() => {
-      updateChangedKeys(props, isChanged, path)
-    }, 100)
-  }
-
-  const onChange = (newValue: $Any) => {
-    setValue(newValue)
+    const isNumber = ['integer', 'number'].includes(type)
+    commit(
+      isNumber ? checkNumber(originalValue, value, type, getNumberLimits(props.schema)) : value,
+    )
   }
 
   const tooltip = []
@@ -92,7 +74,7 @@ export const TextWidget = (props: $Any) => {
   }
 
   let Input = null
-  let opts: $Any = {
+  const opts: $Any = {
     placeholder: props.schema?.placeholder || '',
     disabled:
       props.schema.readonly ||
@@ -108,13 +90,8 @@ export const TextWidget = (props: $Any) => {
     if (props.schema.widget === 'permission') {
       Input = PermissionWidget
       opts.value = value || 0
-      opts.setValue = onChange
-      opts.setValue = (e: $Any) => {
-        // internal state is handled by the component,
-        // so we shouldn't need to debounce this
-        updateChangedKeys(props, e !== originalValue, path)
-        props.onChange(e)
-      }
+      // saved at once: the buttons hold no typing to wait for
+      opts.setValue = commit
     } else {
       Input = InputNumber
       opts.value = value !== null && value !== undefined ? value : getDefaultValue(props)
@@ -142,19 +119,13 @@ export const TextWidget = (props: $Any) => {
     opts.value = value !== null && value !== undefined ? value : getDefaultValue(props)
     opts.format = props.schema.colorFormat || 'hex'
     opts.alpha = props.schema.colorAlpha || false
-    opts.onChange = (e: $Any) => {
-      // internal state is handled by the color picker,
-      // so we shouldn't need to debounce this
-      updateChangedKeys(props, e.target.value !== originalValue, path)
-      props.onChange(e.target.value)
-    }
+    // saved at once, like a dropdown
+    opts.onChange = (e: $Any) => commit(e.target.value)
   } else if (props.schema.widget === 'icon') {
     Input = IconWidget
 
     opts.value = value ? [value] : []
-    opts.onChange = (e: $Any) => {
-      props.onChange(e[0])
-    }
+    opts.onChange = (e: $Any) => commit(e[0])
   } else if (props.schema.widget === 'label') {
     Input = InputText
     opts.value = value || ''
@@ -216,31 +187,13 @@ export const TextWidget = (props: $Any) => {
     }
   }
 
-  const onFocus = (e: $Any) => {
-    props.formContext.onSetBreadcrumbs(path)
-    props.onFocus(e)
-  }
-
-  const hlstyle: $Any = {}
-  if (valueInitialized && value !== props.value) {
-    /* Fix #539: Disable yellow outline
-       Yellow outline is confusing most users, so we're disabling it for now.
-       However we may want to still highlight the value differences in another
-       way.
-    if (!['color'].includes(props.schema.widget)) {
-      hlstyle.outline = '1px solid yellow'
-    }
-     */
-  } else if (originalValue !== undefined && props.value !== originalValue)
-    hlstyle.outline = '1px solid var(--color-changed)'
-
   return (
     <Input
       className={`form-field`}
       onFocus={onFocus}
       data-tooltip={tooltip?.length ? tooltip.join('\n') : undefined}
       {...opts}
-      style={hlstyle}
+      style={changedStyle}
     />
   )
 }

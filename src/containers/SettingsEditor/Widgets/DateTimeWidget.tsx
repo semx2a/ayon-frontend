@@ -1,49 +1,27 @@
-import { useState, useEffect } from 'react'
 import { DATE_FORMAT } from '@shared/util/formatDate'
 import { InputDate } from '@ynput/ayon-react-components'
 
-import { updateChangedKeys, parseContext } from '../helpers'
 import { $Any } from '@types'
+import { useSettingValue } from './useSettingValue'
+
+// the setting stores an ISO date string
+const toDate = (value: $Any) => {
+  const date = value ? new Date(value) : undefined
+  return date && !isNaN(date.getTime()) ? date : undefined
+}
 
 const DateTimeWidget = (props: $Any) => {
-  const { originalValue, path } = parseContext(props)
-  const [value, setValue] = useState<Date | null | undefined>(null)
+  const { value, commit, onFocus, selectSetting } = useSettingValue(props)
 
-  useEffect(() => {
-    if (!props.value) {
-      setValue(undefined)
-      return
-    }
-    try {
-      const date = new Date(props.value)
-      setValue(date)
-    } catch {
-      setValue(undefined)
-    }
-  }, [props.value])
-
-  const onFocus = (e: $Any) => {
-    props.formContext?.onSetBreadcrumbs(path)
-    props.onFocus(e)
-  }
-
-  const onChange = (value: Date) => {
-    setValue(value)
-    const newValue = value.toISOString()
-    if (newValue === props.value) {
-      return
-    }
-
-    const isChanged = newValue !== originalValue
-    props.onChange(newValue)
-    props.formContext?.onSetBreadcrumbs(path)
-    updateChangedKeys(props, isChanged, path)
+  const onChange = (date: Date) => {
+    commit(date.toISOString())
+    selectSetting()
   }
 
   const inputProps = {
     className: 'form-field',
     dateFormat: DATE_FORMAT,
-    selected: value || undefined,
+    selected: toDate(value),
     onChange,
     onFocus,
   }

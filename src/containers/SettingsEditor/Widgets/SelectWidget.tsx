@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Dropdown, InputSwitch } from '@ynput/ayon-react-components'
 
-import { updateChangedKeys, equiv, parseContext } from '../helpers'
+import { equiv } from '../helpers'
+import { useSettingValue } from './useSettingValue'
 import { $Any } from '@types'
 import type { EnumItem } from '@shared/api/generated/attributes'
 import styled from 'styled-components'
@@ -148,9 +149,6 @@ const Switchbox = ({ options, value, onSelectionChange, message }: $Any) => {
 }
 
 const SelectWidget = (props: $Any) => {
-  const { originalValue, path } = parseContext(props)
-  const [value, setValue] = useState<string[] | string | null>(null)
-
   const widget = props.schema?.widget
   // TODO: remove ID check once backend addon adds widget="sortable_multiselect" to schema
   const isSortableMultiselect =
@@ -185,36 +183,19 @@ const SelectWidget = (props: $Any) => {
     ? getEnumErrorText(enumOptionsErrorMessage)
     : undefined
 
-  const getDefaultValue = () => props.schema['default'] || (props.multiple ? [] : '')
-  const isMissing = props.value === null || props.value === undefined
-
-  useEffect(() => {
-    // Sync the local state with the formData
-    // For sortable multiselect, order matters - use isEqual instead of equiv
-    const eq = isSortableMultiselect ? isEqual(value, props.value) : equiv(value, props.value)
-    if (eq) {
-      return
-    }
-
-    setValue(isMissing ? getDefaultValue() : props.value)
-  }, [props.value])
-
-  useEffect(() => {
-    if (value === null) return
-    const same = isSortableMultiselect ? isEqual : equiv
-    if (isMissing && same(value, getDefaultValue())) return
-    const isChanged = !same(value, props.value)
-    if (!isChanged) {
-      return
-    }
-    props.onChange(value)
-    setTimeout(() => {
-      const origChanged = isSortableMultiselect
-        ? !isEqual(value, originalValue)
-        : !equiv(value, props.originalValue)
-      updateChangedKeys(props, origChanged, path)
-    }, 100)
-  }, [value])
+  // the order of a sortable multiselect is part of its value
+  const {
+    value: storedValue,
+    commit,
+    onFocus,
+    changedStyle,
+  } = useSettingValue(props, {
+    // a plain multiselect is a set: picking the same options in another order is no change
+    isSame: props.multiple && !isSortableMultiselect ? equiv : isEqual,
+  })
+  // a setting without a value shows its default
+  const value: string[] | string =
+    storedValue ?? (props.schema['default'] || (props.multiple ? [] : ''))
 
   // Resolver enums are fetched; static and function enums send their items in the schema.
   // Older servers send only enumLabels, so fall back to the plain enum values then.
@@ -223,7 +204,7 @@ const SelectWidget = (props: $Any) => {
   if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
     const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
-    const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
+    const selectedValues = Array.isArray(value) ? value : [value]
     options = getSelectableEnumItems(enumItems, selectedValues).map(toEnumDropdownOption)
   } else {
     const enumLabels = props.schema?.enumLabels || {}
@@ -256,32 +237,12 @@ const SelectWidget = (props: $Any) => {
       )
     : undefined
 
-  const onFocus = (e: $Any) => {
-    props.formContext?.onSetBreadcrumbs(path)
-    props.onFocus(e)
-  }
-
   const tooltip = []
   if (props.rawErrors) {
     for (const err of props.rawErrors) tooltip.push(err)
   }
 
-  let hlstyle: $Any = {}
-  if (!equiv(value, props.multiple ? props.value || [] : props.value)) {
-    // no one likes this :`-(
-    // hlstyle.outline = '1px solid yellow'
-  } else if (originalValue && !equiv(props.value, originalValue)) {
-    hlstyle.outline = '1px solid var(--color-changed)'
-  }
-
-  let renderableValue: $Any
-  if (value === null) {
-    renderableValue = []
-  } else if (props.multiple) {
-    renderableValue = value
-  } else {
-    renderableValue = [value]
-  }
+  const renderableValue = (props.multiple ? value : [value]) as string[]
 
   // every value of a multiselect, for when they don't fit (in the order the dropdown shows them)
   const valueTooltip =
@@ -304,7 +265,7 @@ const SelectWidget = (props: $Any) => {
       <OrderedListWidget
         value={(value as string[]) || []}
         options={options}
-        onChange={setValue as (value: string[]) => void}
+        onChange={commit}
         placeholder={placeholder}
         disabled={disabled}
         dropdownProps={{ error: toDropdownErrorText(enumOptionsError), itemTemplate }}
@@ -317,7 +278,7 @@ const SelectWidget = (props: $Any) => {
       <Switchbox
         options={options}
         value={value}
-        onSelectionChange={setValue}
+        onSelectionChange={commit}
         message={enumOptionsError || (isEnumOptionsLoading ? 'Loading options...' : undefined)}
       />
     )
@@ -329,7 +290,7 @@ const SelectWidget = (props: $Any) => {
       options={options}
       value={renderableValue}
       // @ts-ignore
-      onSelectionChange={props.multiple ? setValue : (e) => setValue(e[0])}
+      onSelectionChange={props.multiple ? commit : (e) => commit(e[0])}
       onBlur={props.onBlur}
       onFocus={onFocus}
       placeholder={placeholder}
@@ -337,11 +298,11 @@ const SelectWidget = (props: $Any) => {
       itemTemplate={itemTemplate}
       className={`form-field`}
       multiSelect={props.multiple}
-      style={hlstyle}
+      style={changedStyle}
       disabled={disabled}
       onSelectAll={
         props.multiple && options.length > 10
-          ? () => setValue(options.map((opt) => opt.value))
+          ? () => commit(options.map((opt) => opt.value))
           : undefined
       }
       // without icons the values are one comma separated text, cut with an ellipsis

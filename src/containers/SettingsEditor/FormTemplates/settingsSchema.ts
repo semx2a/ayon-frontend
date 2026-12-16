@@ -1,4 +1,4 @@
-import { $Any } from '@types'
+import type { $Any } from '@types'
 
 type ScopeContext = {
   /** The level being edited: studio, project or site */
